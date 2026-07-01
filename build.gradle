@@ -4,6 +4,8 @@ plugins {
     id 'java'
     id "com.netflix.dgs.codegen" version "5.0.6"
     id "com.diffplug.spotless" version "6.2.1"
+    id 'org.owasp.dependencycheck' version '9.2.0'
+    id 'com.github.spotbugs' version '5.0.14'
 }
 
 version = '0.0.1-SNAPSHOT'
@@ -20,6 +22,15 @@ spotless {
     }
 }
 
+dependencyCheck {
+    failBuildOnCVSS = 7
+    formats = ['HTML', 'JSON']
+    failOnError = false
+    nvd {
+        apiKey = System.getenv('NVD_API_KEY') ?: ''
+    }
+}
+
 repositories {
     mavenCentral()
 }
@@ -28,6 +39,7 @@ configurations {
     compileOnly {
         extendsFrom annotationProcessor
     }
+    spotbugsPlugins
 }
 
 dependencies {
@@ -47,6 +59,8 @@ dependencies {
     compileOnly 'org.projectlombok:lombok'
     annotationProcessor 'org.projectlombok:lombok'
 
+    spotbugsPlugins 'com.h3xstream.findsecbugs:findsecbugs-plugin:1.12.0'
+
     testImplementation 'io.rest-assured:rest-assured:4.5.1'
     testImplementation 'io.rest-assured:json-path:4.5.1'
     testImplementation 'io.rest-assured:xml-path:4.5.1'
@@ -54,6 +68,19 @@ dependencies {
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.mybatis.spring.boot:mybatis-spring-boot-starter-test:2.2.2'
+}
+
+spotbugs {
+    effort = 'max'
+    reportLevel = 'medium'
+    ignoreFailures = true
+}
+
+tasks.withType(com.github.spotbugs.snom.SpotBugsTask) {
+    reports {
+        html.required = true
+        xml.required = false
+    }
 }
 
 tasks.named('test') {
