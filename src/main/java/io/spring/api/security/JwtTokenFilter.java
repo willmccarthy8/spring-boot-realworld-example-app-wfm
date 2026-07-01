@@ -1,10 +1,14 @@
 package io.spring.api.security;
 
+import com.github.benmanes.caffeine.cache.Cache;
+import com.github.benmanes.caffeine.cache.Caffeine;
 import io.spring.core.service.JwtService;
+import io.spring.core.user.User;
 import io.spring.core.user.UserRepository;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
@@ -21,6 +25,9 @@ public class JwtTokenFilter extends OncePerRequestFilter {
   @Autowired private JwtService jwtService;
   private final String header = "Authorization";
 
+  private final Cache<String, Optional<User>> userCache =
+      Caffeine.newBuilder().maximumSize(1000).expireAfterWrite(5, TimeUnit.MINUTES).build();
+
   @Override
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -30,8 +37,8 @@ public class JwtTokenFilter extends OncePerRequestFilter {
         .ifPresent(
             id -> {
               if (SecurityContextHolder.getContext().getAuthentication() == null) {
-                userRepository
-                    .findById(id)
+                userCache
+                    .get(id, userRepository::findById)
                     .ifPresent(
                         user -> {
                           UsernamePasswordAuthenticationToken authenticationToken =
